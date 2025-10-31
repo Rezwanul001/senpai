@@ -1,0 +1,279 @@
+<!--
+Senpai Talk - Single-file prototype
+Files: HTML with inline CSS & JS + sample JSON download
+How to use:
+ 1. Save this entire document as `senpai-talk-prototype.html` and open in a browser.
+ 2. This prototype uses localStorage as a mock backend. You can register users, login, edit profile, search by username, open chats and send messages.
+ 3. There's a "Download sample JSON" button that exports the mock database as a JSON file.
+
+This is a lightweight demo — if you want a React/Next version, or real backend API endpoints (Node/Express + MongoDB & Socket.io) I can generate those next.
+-->
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Senpai Talk — Prototype</title>
+  <style>
+    :root{--bg:#0f1724;--card:#111827;--muted:#9ca3af;--accent:#7c3aed;--glass:rgba(255,255,255,0.03)}
+    *{box-sizing:border-box;font-family:Inter,ui-sans-serif,system-ui,Segoe UI,Arial}
+    body{margin:0;min-height:100vh;background:linear-gradient(180deg,#071021 0%, #0b1220 100%);color:#e6eef8;display:flex;align-items:center;justify-content:center;padding:24px}
+    .app{width:100%;max-width:1100px;background:radial-gradient(800px 200px at 10% 10%, rgba(124,58,237,0.08), transparent), var(--card);border-radius:12px;overflow:hidden;display:grid;grid-template-columns:320px 1fr;box-shadow:0 6px 30px rgba(2,6,23,0.6)}
+    .sidebar{padding:18px;background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);min-height:560px}
+    .brand{display:flex;align-items:center;gap:10px;margin-bottom:18px}
+    .logo{width:46px;height:46px;border-radius:10px;background:linear-gradient(45deg,var(--accent),#06b6d4);display:flex;align-items:center;justify-content:center;font-weight:700}
+    h1{font-size:18px;margin:0}
+    .muted{color:var(--muted);font-size:13px}
+    .card{background:var(--glass);padding:12px;border-radius:8px;margin-bottom:12px}
+    input,button,textarea{font-family:inherit}
+    .form-row{display:flex;gap:8px;margin-bottom:8px}
+    input[type=text],input[type=password],input[type=tel],input[type=email]{flex:1;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.03);background:transparent;color:inherit}
+    .btn{padding:8px 10px;border-radius:8px;border:0;background:linear-gradient(90deg,var(--accent),#06b6d4);color:white;cursor:pointer}
+    .outline{background:transparent;border:1px solid rgba(255,255,255,0.06)}
+    .search{display:flex;gap:8px;align-items:center}
+    .list{margin-top:8px;display:flex;flex-direction:column;gap:6px}
+    .user-row{display:flex;gap:10px;align-items:center;padding:8px;border-radius:8px;cursor:pointer}
+    .avatar{width:44px;height:44px;border-radius:10px;background:#0b1220;display:flex;align-items:center;justify-content:center;font-weight:600}
+    .main{padding:18px;min-height:560px;display:flex;flex-direction:column}
+    .topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+    .profile-edit{display:flex;gap:8px;align-items:center}
+    .profile-edit input{width:220px}
+    .content{display:grid;grid-template-columns:320px 1fr;gap:12px}
+    .panel{background:rgba(255,255,255,0.02);padding:12px;border-radius:10px}
+    .chat-window{display:flex;flex-direction:column;height:420px}
+    .messages{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+    .msg{max-width:68%;padding:10px;border-radius:10px;background:rgba(255,255,255,0.02)}
+    .msg.me{margin-left:auto;background:linear-gradient(90deg,var(--accent),#06b6d4);color:white}
+    .compose{display:flex;gap:8px;padding-top:8px}
+    .compose input{flex:1;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.03);background:transparent}
+    .small{font-size:12px;color:var(--muted)}
+    .pill{padding:6px 8px;border-radius:999px;border:1px solid rgba(255,255,255,0.03);background:transparent}
+    .center{display:flex;align-items:center;justify-content:center}
+    .hidden{display:none}
+    footer{padding:12px;text-align:center;color:var(--muted);font-size:13px}
+  </style>
+</head>
+<body>
+  <div class="app" id="app">
+    <div class="sidebar">
+      <div class="brand">
+        <div class="logo">S</div>
+        <div>
+          <h1>Senpai Talk</h1>
+          <div class="muted">Prototype — local mock backend</div>
+        </div>
+      </div>
+
+      <div class="card" id="authCard">
+        <div id="authForm">
+          <div class="form-row">
+            <input type="text" id="regUsername" placeholder="username" />
+          </div>
+          <div class="form-row">
+            <input type="email" id="regEmail" placeholder="email (optional)" />
+          </div>
+          <div class="form-row">
+            <input type="tel" id="regPhone" placeholder="phone (optional)" />
+          </div>
+          <div class="form-row">
+            <input type="password" id="regPassword" placeholder="password" />
+          </div>
+          <div class="form-row">
+            <button class="btn" id="btnRegister">Create account</button>
+            <button class="outline pill" id="btnShowLogin">I have an account</button>
+          </div>
+        </div>
+
+        <div id="loginForm" class="hidden">
+          <div class="form-row">
+            <input type="text" id="loginUser" placeholder="email | phone | username" />
+          </div>
+          <div class="form-row">
+            <input type="password" id="loginPassword" placeholder="password" />
+          </div>
+          <div class="form-row">
+            <button class="btn" id="btnLogin">Login</button>
+            <button class="outline pill" id="btnShowRegister">Create account</button>
+          </div>
+        </div>
+
+        <div id="signedIn" class="hidden">
+          <div class="small">Signed in as</div>
+          <div id="meRow" style="display:flex;gap:8px;align-items:center;margin-top:8px">
+            <div class="avatar" id="meAvatar">U</div>
+            <div>
+              <div id="meName" style="font-weight:600"></div>
+              <div id="meBio" class="small"></div>
+            </div>
+          </div>
+          <div style="margin-top:10px;display:flex;gap:8px">
+            <button class="btn" id="btnLogout">Logout</button>
+            <button class="outline pill" id="btnDownloadJSON">Download sample JSON</button>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="card">
+        <div class="search">
+          <input type="text" id="searchInput" placeholder="Search username..." />
+          <button class="btn" id="btnSearch">Search</button>
+        </div>
+        <div class="list" id="searchResults"></div>
+      </div>
+
+      <div class="card">
+        <div class="small">Quick demo users</div>
+        <div class="list" id="demoUsers"></div>
+      </div>
+
+    </div>
+
+    <div class="main">
+      <div class="topbar">
+        <div>
+          <div class="muted">Welcome to the Senpai demo</div>
+          <h2 id="mainTitle">Open a chat or view a profile</h2>
+        </div>
+        <div class="profile-edit">
+          <input type="text" id="editName" placeholder="Display name" />
+          <input type="text" id="editBio" placeholder="Short bio" />
+          <button class="btn" id="btnSaveProfile">Save</button>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="panel">
+          <div class="small">Conversations</div>
+          <div id="convoList" style="margin-top:8px"></div>
+        </div>
+
+        <div class="panel">
+          <div class="chat-window" id="chatWindow">
+            <div class="messages" id="messagesArea">
+              <div class="center small">No chat selected</div>
+            </div>
+            <div class="compose">
+              <input id="msgInput" placeholder="Type a message..." />
+              <button class="btn" id="btnSend">Send</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <footer>
+        Prototype — uses localStorage. Save the page to keep the mock database.
+      </footer>
+    </div>
+  </div>
+
+<script>
+// Simple mock DB in localStorage
+const DB_KEY = 'senpai_demo_db_v1';
+function makeSampleDB(){
+  return {
+    users:[
+      {id:'u1',username:'sakura',name:'Sakura',email:'sakura@example.com',phone:'',password:'pass1',bio:'cosplayer & artist',avatar:'S'},
+      {id:'u2',username:'senpai_kun',name:'Takumi',email:'tak@example.com',phone:'',password:'pass2',bio:'photography nerd',avatar:'T'},
+      {id:'u3',username:'hanako',name:'Hanako',email:'hanako@example.com',phone:'',password:'pass3',bio:'coffee lover',avatar:'H'}
+    ],
+    chats:[
+      {id:'c1',participants:['u1','u2'],lastMessage:'hey!',updatedAt:Date.now()},
+    ],
+    messages:[
+      {id:'m1',chatId:'c1',senderId:'u2',text:'hey! wanna collab?',seen:false,createdAt:Date.now()-1000*60*60},
+    ],
+    nextIds:{user:4,chat:2,msg:2}
+  }
+}
+
+function loadDB(){
+  const raw = localStorage.getItem(DB_KEY);
+  if(!raw){
+    const db = makeSampleDB();
+    localStorage.setItem(DB_KEY,JSON.stringify(db));
+    return db;
+  }
+  return JSON.parse(raw);
+}
+function saveDB(db){localStorage.setItem(DB_KEY,JSON.stringify(db));}
+let db = loadDB();
+
+// Auth state
+let currentUserId = localStorage.getItem('senpai_current_user')||null;
+function setCurrentUser(id){currentUserId=id; if(id) localStorage.setItem('senpai_current_user',id); else localStorage.removeItem('senpai_current_user'); renderAuth(); renderConvos();}
+
+// Utilities
+function q(id){return document.getElementById(id)}
+function findUserById(id){return db.users.find(u=>u.id===id)}
+function findUserByUsername(username){return db.users.find(u=>u.username.toLowerCase()===username.toLowerCase())}
+function uid(prefix, n){return prefix + (db.nextIds[n]++);} // incrementing
+
+// Render demo users
+function renderDemoUsers(){
+  const container = q('demoUsers'); container.innerHTML='';
+  db.users.slice(0,5).forEach(u=>{
+    const el = document.createElement('div'); el.className='user-row'; el.onclick=()=>openProfile(u.id);
+    el.innerHTML = `<div class="avatar">${u.avatar||u.username[0].toUpperCase()}</div><div><div style="font-weight:600">${u.username}</div><div class="small">${u.bio||''}</div></div>`;
+    container.appendChild(el);
+  })
+}
+
+// Auth UI
+function renderAuth(){
+  const signedIn = q('signedIn'); const auth = q('authForm'); const login = q('loginForm');
+  if(currentUserId){
+    signedIn.classList.remove('hidden'); auth.classList.add('hidden'); login.classList.add('hidden');
+    const me = findUserById(currentUserId);
+    q('meAvatar').textContent = me.avatar||me.username[0].toUpperCase();
+    q('meName').textContent = me.username;
+    q('meBio').textContent = me.bio||'';
+    q('editName').value = me.name || '';
+    q('editBio').value = me.bio || '';
+  } else {
+    signedIn.classList.add('hidden'); auth.classList.remove('hidden'); login.classList.add('hidden');
+  }
+}
+
+// Events: register/login
+q('btnShowLogin').onclick = ()=>{q('authForm').classList.add('hidden'); q('loginForm').classList.remove('hidden');}
+q('btnShowRegister').onclick = ()=>{q('authForm').classList.remove('hidden'); q('loginForm').classList.add('hidden');}
+q('btnRegister').onclick = ()=>{
+  const username = q('regUsername').value.trim(); const email=q('regEmail').value.trim(); const phone=q('regPhone').value.trim(); const pass=q('regPassword').value;
+  if(!username || !pass){alert('username and password required');return}
+  if(db.users.some(u=>u.username.toLowerCase()===username.toLowerCase())){alert('username taken');return}
+  const id = 'u'+db.nextIds.user++; const avatar = username[0].toUpperCase();
+  const user = {id,username,name:username,email,phone,password:pass,bio:'',avatar}; db.users.push(user); saveDB(db); setCurrentUser(id); renderDemoUsers(); renderSearchResults([]);
+}
+q('btnLogin').onclick = ()=>{
+  const who = q('loginUser').value.trim(); const pass = q('loginPassword').value;
+  const user = db.users.find(u=>u.username===who || u.email===who || u.phone===who || u.id===who);
+  if(!user || user.password!==pass){alert('invalid credentials');return}
+  setCurrentUser(user.id);
+}
+q('btnLogout').onclick = ()=>{setCurrentUser(null);}
+
+// Profile save
+q('btnSaveProfile').onclick = ()=>{
+  if(!currentUserId){alert('login first');return}
+  const me = findUserById(currentUserId); me.name = q('editName').value; me.bio = q('editBio').value; saveDB(db); renderAuth(); renderConvos(); alert('profile saved locally');
+}
+
+// Search
+q('btnSearch').onclick = ()=>{
+  const qstr = q('searchInput').value.trim(); if(!qstr){renderSearchResults([]);return}
+  const results = db.users.filter(u=>u.username.toLowerCase().includes(qstr.toLowerCase())); renderSearchResults(results);
+}
+function renderSearchResults(results){
+  const out = q('searchResults'); out.innerHTML=''; if(!results.length){out.innerHTML='<div class="small">No results</div>';return}
+  results.forEach(u=>{
+    const el = document.createElement('div'); el.className='user-row'; el.onclick=()=>openProfile(u.id);
+    el.innerHTML=`<div class="avatar">${u.avatar||u.username[0].toUpperCase()}</div><div><div style="font-weight:600">${u.username}</div><div class="small">${u.bio||''}</div></div>`;
+    out.appendChild(el);
+  })
+}
+
+// Profile view
+function openProfile(userId){
+  const u = findUserById(use
